@@ -1,6 +1,6 @@
 using System;
 
-namespace Shophub.Api.DTOs;
+namespace Shophub.Api.DTOs.Auth;
 
 public class AuthResponse
 {

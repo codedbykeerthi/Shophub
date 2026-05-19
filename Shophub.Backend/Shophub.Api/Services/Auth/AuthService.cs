@@ -1,5 +1,5 @@
 using System;
-using Shophub.Api.DTOs;
+using Shophub.Api.DTOs.Auth;
 using Shophub.Api.Models;
 using Shophub.Api.Repositories.User;
 

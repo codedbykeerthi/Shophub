@@ -1,5 +1,6 @@
 using System;
 using Shophub.Api.DTOs;
+using Shophub.Api.DTOs.Auth;
 
 namespace Shophub.Api.Services.Auth;
 

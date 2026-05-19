@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Shophub.Api.DTOs;
+using Shophub.Api.DTOs.Auth;
 using Shophub.Api.Services.Auth;
 
 namespace Shophub.Api.Controllers
