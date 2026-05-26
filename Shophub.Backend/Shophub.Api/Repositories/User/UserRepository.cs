@@ -4,7 +4,7 @@ using Microsoft.Data.SqlClient;
 using Shophub.Api.Infrastructure;
 using Shophub.Api.Models;
 
-namespace Shophub.Api.Repositories.User;
+namespace Shophub.Api.Repositories;
 
 public class UserRepository : IUserRepository
 {

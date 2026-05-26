@@ -16,14 +16,15 @@ namespace Shophub.Api.Repositories
         {
             using var conn = _connection.CreateConnection();
 
-            var query = @"INSERT INTO Catgeories (Name, Description) 
-                        VALUES (@Name, @Description); 
+            var query = @"INSERT INTO Category (Name, Description, ParentCategoryId) 
+                        VALUES (@Name, @Description, @ParentCategoryId); 
                         SELECT CAST(SCOPE_IDENTITY() as int)";
 
             var result = await conn.ExecuteScalarAsync<int>(query, new
             {
                 @Name = category.Name,
-                @Description = category.Description
+                @Description = category.Description,
+                @ParentCategoryId = category.ParentCategoryId
             });
 
             return result;
@@ -32,7 +33,7 @@ namespace Shophub.Api.Repositories
         public async Task<bool> DeleteAsync(int id)
         {
             using var conn = _connection.CreateConnection();
-            var query = @"DELETE FROM Catgeories WHERE Id = @Id";
+            var query = @"DELETE FROM Category WHERE Id = @Id";
 
             var rows = await conn.ExecuteAsync(query, new { @Id = id });
 
@@ -43,9 +44,10 @@ namespace Shophub.Api.Repositories
         {
             using var conn = _connection.CreateConnection();
 
-            var query = @"SELECT Id, Name, Description, IsActive 
-                        FROM Catgeories 
+            var query = @"SELECT Id, Name, Description, ParentCategoryId, IsActive 
+                        FROM Category 
                         WHERE IsActive = 1";
+
             var result = await conn.QueryAsync<CategoryBO>(query);
 
             return result.ToList();
@@ -55,8 +57,8 @@ namespace Shophub.Api.Repositories
         {
             using var conn = _connection.CreateConnection();
 
-            var query = @"SELECT Id, Name, Description, IsActive
-                        FROM Catgeories
+            var query = @"SELECT Id, Name, Description, ParentCategoryId, IsActive
+                        FROM Category
                         WHERE Id = @Id";
 
             var result = await conn.QueryFirstOrDefaultAsync<CategoryBO>(query, new
@@ -67,12 +69,12 @@ namespace Shophub.Api.Repositories
             return result;
         }
 
-        public async Task<CategoryBO?> GetByNameAsync(string name)
+        public async Task<CategoryBO?> GetByNameAndParentAsync(string name, int? parentId)
         {
             using var conn = _connection.CreateConnection();
 
-            var query = @"SELECT Id, Name, Description, IsActive
-                        FROM Catgeories
+            var query = @"SELECT Id, Name, Description, ParentCategoryId, IsActive
+                        FROM Category
                         WHERE Name = @Name";
 
             var result = await conn.QueryFirstOrDefaultAsync<CategoryBO>(query, new
@@ -83,10 +85,36 @@ namespace Shophub.Api.Repositories
             return result;
         }
 
+        public async Task<List<CategoryBO>> GetByParentIdAsync(int? parentId)
+        {
+            using var conn = _connection.CreateConnection();
+            var query = @"
+                SELECT Id, Name, Description, ParentCategoryId, IsActive 
+                FROM Category
+                WHERE ParentCategoryId = @ParentCategoryId AND IsActive = 1";
+
+            var result = await conn.QueryAsync<CategoryBO>(query, new { @ParentCategoryId = parentId });
+
+            return result.ToList();
+        }
+
+        public async Task<bool> HasChildrenAsync(int id)
+        {
+            using var conn = _connection.CreateConnection();
+            var query = @"SELECT 1 FROM Category WHERE ParentCategoryId = @ParentCategoryId AND IsActive = 1";
+
+            var result = await conn.QueryFirstOrDefaultAsync<int?>(query, new { @ParentCategoryId = id });
+
+            return result.HasValue;
+        }
+
         public async Task<bool> UpdateAsync(int id, CategoryBO category)
         {
             using var conn = _connection.CreateConnection();
-            var query = @"UPDATE Catgeories SET Name = @Name, Description = @Description, UpdatedAt = GETDATE()
+            var query = @"UPDATE Category SET Name = @Name, 
+                        Description = @Description, 
+                        ParentCategoryId = @ParentCategoryId,
+                        UpdatedAt = GETDATE()
                         WHERE IsActive = 1 AND Id = @Id";
 
             var rows = await conn.ExecuteAsync(query, category);

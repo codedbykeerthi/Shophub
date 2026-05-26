@@ -39,6 +39,21 @@ namespace Shophub.Api.Controllers
             }
         }
 
+        [HttpGet("parent/{parentId}")]
+        public async Task<ActionResult<CategoryListResponse>> GetCategoryByParentId(int parentId)
+        {
+            try
+            {
+                var data = await _service.GetByParentIdAsync(parentId);
+
+                return Ok(data);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
         [HttpDelete("{id}")]
         public async Task<ActionResult> DeleteCategory(int id)
         {

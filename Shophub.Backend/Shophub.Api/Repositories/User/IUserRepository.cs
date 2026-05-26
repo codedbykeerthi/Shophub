@@ -1,7 +1,7 @@
 using System;
 using Shophub.Api.Models;
 
-namespace Shophub.Api.Repositories.User;
+namespace Shophub.Api.Repositories;
 
 public interface IUserRepository
 {

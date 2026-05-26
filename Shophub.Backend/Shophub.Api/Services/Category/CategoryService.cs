@@ -22,17 +22,26 @@ public class CategoryService : ICategoryService
         if (request.Name.Length > 150)
             throw new ArgumentException("Category name too long");
 
+        // Case 1: Child category → validate parent exists
+        if (request.ParentCategoryId != null)
+        {
+            var parent = await _repository.GetByIdAsync(request.ParentCategoryId.Value);
 
-        // 2. Duplicate Check
-        var isExists = await _repository.GetByNameAsync(request.Name);
+            if (parent == null)
+                throw new InvalidOperationException("Parent category not found");
+        }
 
-        if (isExists != null)
-            throw new ArgumentException("Category already exists");
+        // 2. Duplicate Check if category is exists under the parent
+        var existing = await _repository.GetByNameAndParentAsync(request.Name, request.ParentCategoryId);
+
+        if (existing != null)
+            throw new InvalidOperationException("Category already exists under this parent");
 
         var newCategory = new CategoryBO
         {
             Name = request.Name,
-            Description = request.Description
+            Description = request.Description,
+            ParentCategoryId = request.ParentCategoryId
         };
 
         return await _repository.CreateAsync(newCategory);
@@ -42,6 +51,9 @@ public class CategoryService : ICategoryService
     {
         if (id <= 0)
             throw new ArgumentException("Invalid category id");
+
+        if (await _repository.HasChildrenAsync(id))
+            throw new InvalidOperationException("Cannot delete category with children");
 
         return await _repository.DeleteAsync(id);
     }
@@ -63,6 +75,7 @@ public class CategoryService : ICategoryService
         {
             Id = x.Id,
             Name = x.Name,
+            ParentCategoryId = x.ParentCategoryId,
             Description = x.Description,
             IsActive = x.IsActive
         }).ToList();
@@ -93,23 +106,62 @@ public class CategoryService : ICategoryService
         };
     }
 
-    public async Task<CategoryResponse> GetByNameAsync(string name)
+    public Task<CategoryResponse> GetByNameAsync(string name)
     {
-        if (string.IsNullOrWhiteSpace(name))
-            throw new ArgumentException("Name is required");
+        throw new NotImplementedException();
+    }
 
-        var category = await _repository.GetByNameAsync(name);
+    public async Task<CategoryListResponse> GetByParentIdAsync(int parentId)
+    {
+        if (parentId <= 0)
+            throw new ArgumentException("Invalid category id");
 
-        if (category == null)
-            throw new ArgumentException("Category not found");
+        var categoryByParent = await _repository.GetByParentIdAsync(parentId);
 
-        return new CategoryResponse
+        if (categoryByParent == null || !categoryByParent.Any())
         {
-            Id = category.Id,
-            Name = category.Name,
-            Description = category.Description
+            return new CategoryListResponse
+            {
+                Success = true,
+                Message = "No categories found",
+                Data = new List<CategoryResponse>()
+            };
+        }
+
+        var categories = categoryByParent.Select(c => new CategoryResponse
+        {
+            Id = c.Id,
+            Name = c.Name,
+            ParentCategoryId = c.ParentCategoryId,
+            Description = c.Description,
+            IsActive = c.IsActive
+        }).ToList();
+
+        return new CategoryListResponse
+        {
+            Success = true,
+            Message = "Fetched successfully",
+            Data = categories
         };
     }
+
+    // public async Task<CategoryResponse> GetByNameAsync(string name)
+    // {
+    //     if (string.IsNullOrWhiteSpace(name))
+    //         throw new ArgumentException("Name is required");
+
+    //     var category = await _repository.GetByNameAndParentAsync(name);
+
+    //     if (category == null)
+    //         throw new ArgumentException("Category not found");
+
+    //     return new CategoryResponse
+    //     {
+    //         Id = category.Id,
+    //         Name = category.Name,
+    //         Description = category.Description
+    //     };
+    // }
 
     public async Task<bool> UpdateAsync(int id, CategoryRequest request)
     {
@@ -119,18 +171,37 @@ public class CategoryService : ICategoryService
         if (string.IsNullOrWhiteSpace(request.Name))
             throw new ArgumentException("Name is required");
 
-        var isCategoryToUpdate = await _repository.GetByIdAsync(id);
+        var existingCategory = await _repository.GetByIdAsync(id);
 
-        if (isCategoryToUpdate == null)
-            throw new ArgumentException("Category id not found");
+        if (existingCategory == null)
+            throw new KeyNotFoundException("Category id not found");
 
-        var categoryReqToBO = new CategoryBO
+        // Prevent self-parent
+        if (request.ParentCategoryId == id)
+            throw new InvalidOperationException("Category cannot be its own parent");
+
+        // Child category → validate parent exists
+        if (request.ParentCategoryId != null)
+        {
+            var parent = await _repository.GetByIdAsync(request.ParentCategoryId.Value);
+
+            if (parent == null)
+                throw new InvalidOperationException("Parent category not found");
+        }
+
+        // Duplicate check (correct)
+        var duplicate = await _repository.GetByNameAndParentAsync(request.Name, request.ParentCategoryId);
+        if (duplicate != null && duplicate.Id != id) // Allow same record, prevent duplicate under same parent
+            throw new InvalidOperationException("Category already exists under this parent");
+
+        var category = new CategoryBO
         {
             Id = id,
             Name = request.Name,
-            Description = request.Description
+            Description = request.Description,
+            ParentCategoryId = request.ParentCategoryId
         };
 
-        return await _repository.UpdateAsync(id, categoryReqToBO);
+        return await _repository.UpdateAsync(id, category);
     }
 }
